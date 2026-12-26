@@ -22,3 +22,19 @@ fn issue_60() {
     let path = JsonPath::parse("$[? match(@.foo, '|')]").expect("parses JSONPath");
     assert!(path.query(&value).is_empty());
 }
+
+#[test]
+fn large_integers_are_compared_exactly() {
+    let value = json!([9007199254740992_i64, 9007199254740993_i64]);
+    let path = JsonPath::parse("$[?@ == 9007199254740993]").expect("parses JSONPath");
+    assert_eq!(path.query(&value).all(), [&value[1]]);
+    let path = JsonPath::parse("$[?@ < 9007199254740993]").expect("parses JSONPath");
+    assert_eq!(path.query(&value).all(), [&value[0]]);
+}
+
+#[test]
+fn nested_numbers_are_compared_by_value() {
+    let value = json!({ "a": [{ "n": 1 }], "b": [{ "n": 1.0 }] });
+    let path = JsonPath::parse("$[?@ == $.a]").expect("parses JSONPath");
+    assert_eq!(path.query(&value).all().len(), 2);
+}

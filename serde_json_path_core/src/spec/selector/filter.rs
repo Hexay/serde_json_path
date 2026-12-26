@@ -258,16 +258,25 @@ fn check_equal_to(left: &JsonPathValue<'_>, right: &JsonPathValue<'_>) -> bool {
 fn value_equal_to(left: &Value, right: &Value) -> bool {
     match (left, right) {
         (Value::Number(l), Value::Number(r)) => number_equal_to(l, r),
+        (Value::Array(l), Value::Array(r)) => {
+            l.len() == r.len() && l.iter().zip(r).all(|(l, r)| value_equal_to(l, r))
+        }
+        (Value::Object(l), Value::Object(r)) => {
+            l.len() == r.len()
+                && l.iter()
+                    .all(|(key, l)| r.get(key).is_some_and(|r| value_equal_to(l, r)))
+        }
         _ => left == right,
     }
 }
 
 fn number_equal_to(left: &Number, right: &Number) -> bool {
-    if let (Some(l), Some(r)) = (left.as_f64(), right.as_f64()) {
-        l == r
-    } else if let (Some(l), Some(r)) = (left.as_i64(), right.as_i64()) {
+    // Integers come first, since large ones aren't exact as `f64`.
+    if let (Some(l), Some(r)) = (left.as_i64(), right.as_i64()) {
         l == r
     } else if let (Some(l), Some(r)) = (left.as_u64(), right.as_u64()) {
+        l == r
+    } else if let (Some(l), Some(r)) = (left.as_f64(), right.as_f64()) {
         l == r
     } else {
         false
@@ -351,11 +360,11 @@ impl TestFilter for ComparisonExpr {
 }
 
 fn number_less_than(n1: &Number, n2: &Number) -> bool {
-    if let (Some(a), Some(b)) = (n1.as_f64(), n2.as_f64()) {
-        a < b
-    } else if let (Some(a), Some(b)) = (n1.as_i64(), n2.as_i64()) {
+    if let (Some(a), Some(b)) = (n1.as_i64(), n2.as_i64()) {
         a < b
     } else if let (Some(a), Some(b)) = (n1.as_u64(), n2.as_u64()) {
+        a < b
+    } else if let (Some(a), Some(b)) = (n1.as_f64(), n2.as_f64()) {
         a < b
     } else {
         false
